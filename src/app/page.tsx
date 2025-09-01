@@ -1,103 +1,146 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import Modal from "@/components/Modal";
+
+type Taller = {
+  id: number;
+  nombre: string;
+  cupo_maximo: number;
+  cupo_disponible: number;
+  inscritos: number;
+};
+
+type Inscrito = {
+  id: number;
+  nombre: string;
+  email: string;
+  fecha_inscripcion: string;
+};
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [talleres, setTalleres] = useState<Taller[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Taller | null>(null);
+  const [showInscritos, setShowInscritos] = useState(false);
+  const [inscritos, setInscritos] = useState<Inscrito[]>([]);
+  const [loadingInscritos, setLoadingInscritos] = useState(false);
+  const [errorInscritos, setErrorInscritos] = useState<string | null>(null);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+  const hasCupo = useMemo(
+    () => (t: Taller) => t.cupo_disponible > 0,
+    []
+  );
+
+  async function load() {
+    try {
+      setLoading(true);
+      const res = await fetch("/api/talleres", { cache: "no-store" });
+      if (!res.ok) throw new Error("No se pudo cargar talleres");
+      const data: Taller[] = await res.json();
+      setTalleres(data);
+      setError(null);
+    } catch (e: any) {
+      setError(e.message ?? "Error cargando talleres");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function verInscritos(t: Taller) {
+    setSelected(t);
+    setShowInscritos(true);
+    setLoadingInscritos(true);
+    setErrorInscritos(null);
+    try {
+      const res = await fetch(`/api/talleres/${t.id}/inscritos`, { cache: "no-store" });
+      const data: Inscrito[] = await res.json();
+      if (!res.ok) throw new Error((data as any)?.error || "No se pudo cargar inscritos");
+      setInscritos(data);
+    } catch (e: any) {
+      setErrorInscritos(e.message ?? "Error cargando inscritos");
+    } finally {
+      setLoadingInscritos(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  return (
+    <div className="min-h-screen p-6 sm:p-10 font-sans bg-gradient-to-b from-white to-gray-50 text-gray-900">
+      <div className="max-w-3xl mx-auto">
+        <header className="mb-8">
+          <h1 className="text-3xl sm:text-4xl font-bold">Sistema de Inscripción de Talleres</h1>
+          <p className="text-gray-600 mt-2">Bienvenido. Elige un taller y completa tus datos para inscribirte.</p>
+        </header>
+
+        {loading && <p>Cargando talleres...</p>}
+        {error && <p className="text-red-600">{error}</p>}
+
+        {!loading && !error && (
+          <ul className="space-y-3 mb-10">
+            {talleres.map((t) => (
+              <li key={t.id} className="border rounded-lg p-4 flex items-center justify-between gap-4">
+                <div>
+                  <p className="font-semibold">{t.nombre}</p>
+                  <p className="text-sm text-gray-600">
+                    Inscritos: {t.inscritos} / {t.cupo_maximo} · Cupo disponible: {t.cupo_disponible}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    className="px-3 py-2 rounded border hover:bg-gray-50"
+                    onClick={() => verInscritos(t)}
+                  >
+                    Ver inscritos
+                  </button>
+                  {hasCupo(t) ? (
+                    <Link
+                      href={`/talleres/${t.id}`}
+                      className="px-4 py-2 rounded font-medium bg-blue-600 text-white hover:bg-blue-700"
+                    >
+                      Inscribirme
+                    </Link>
+                  ) : (
+                    <span className="px-4 py-2 rounded font-medium bg-gray-200 text-gray-500 cursor-not-allowed">
+                      Sin cupo
+                    </span>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+
+      </div>
+
+      <Modal
+        open={showInscritos}
+        title={selected ? `Inscritos: ${selected.nombre}` : 'Inscritos'}
+        onClose={() => setShowInscritos(false)}
+      >
+        {loadingInscritos && <p>Cargando...</p>}
+        {errorInscritos && <p className="text-red-600">{errorInscritos}</p>}
+        {!loadingInscritos && !errorInscritos && (
+          inscritos.length > 0 ? (
+            <ul className="divide-y">
+              {inscritos.map((i) => (
+                <li key={i.id} className="py-2">
+                  <p className="font-medium">{i.nombre}</p>
+                  <p className="text-sm text-gray-600">{i.email}</p>
+                  <p className="text-xs text-gray-500">{new Date(i.fecha_inscripcion).toLocaleString()}</p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-gray-600">No hay inscritos todavía.</p>
+          )
+        )}
+      </Modal>
     </div>
   );
 }

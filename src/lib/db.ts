@@ -1,4 +1,5 @@
 // src/lib/db.ts
+import 'dotenv/config'; // Carga variables desde .env en entorno Node (API/SSR)
 import { Pool, type QueryResult, type QueryResultRow } from 'pg';
 
 declare global {
